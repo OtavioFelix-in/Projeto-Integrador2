@@ -3,7 +3,8 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Pronto Socorro - Histórico da Recepção</title>
+  <title>TriaMed - Histórico da Recepção</title>
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
   <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -11,7 +12,10 @@
   <div class="layout">
 
     <aside class="sidebar">
-      <div class="logo">PRONTO<br>SOCORRO</div>
+      <div class="logo">
+        <img src="img/logo-branca.png" alt="">
+        <span>TriaMed</span>
+      </div>
       <nav>
         <a href="recepcao.html">Recepção</a>
         <a href="historico-recepcao.html" class="ativo">Histórico</a>
@@ -49,6 +53,7 @@
             </label>
             <button type="button" class="botao botao-secundario" id="limpar">Limpar</button>
             <button type="button" class="botao" id="filtrar">Filtrar</button>
+            <button type="button" class="botao botao-secundario" id="exportar">Exportar CSV</button>
           </div>
           <p id="total" class="dica total"></p>
           <p id="mensagem"></p>
@@ -64,6 +69,7 @@
                 <th>Aberto</th>
                 <th>Encerrado</th>
                 <th>Status</th>
+                <th>Motivo do cancelamento</th>
               </tr>
             </thead>
             <tbody id="historico"></tbody>
@@ -74,6 +80,7 @@
   </div>
 
   <script src="js/menu-admin.js"></script>
+  <script src="js/sessao.js"></script>
   <script src="js/historico-recepcao.js"></script>
 </body>
 

@@ -27,12 +27,66 @@ function soNumeros(texto) {
   return String(texto || '').replace(/\D/g, '');
 }
 
-// regras do paciente, usadas ao abrir e ao alterar
+// confere se o CPF é válido pelos dois dígitos verificadores (os 2 últimos números).
+// exemplo com 529.982.247-25:
+//   1º dígito: pega os 9 primeiros números (5 2 9 9 8 2 2 4 7) e multiplica por 10, 9, 8... 2
+//     5x10 + 2x9 + 9x8 + 9x7 + 8x6 + 2x5 + 2x4 + 4x3 + 7x2 = 295
+//     295 dividido por 11 sobra 9 (é o resto, em JS: 295 % 11)
+//     se o resto for 0 ou 1, o dígito é 0. senão, o dígito é 11 menos o resto: 11 - 9 = 2  (confere com o 2 do CPF)
+//   2º dígito: mesma conta, agora com os 10 primeiros números (inclui o 1º dígito) e pesos 11, 10... 2
+//     5x11 + 2x10 + 9x9 + 9x8 + 8x7 + 2x6 + 2x5 + 4x4 + 7x3 + 2x2 = 347
+//     347 % 11 = 6, então o dígito é 11 - 6 = 5  (confere com o 5 do CPF)
+// recebe só números (usar soNumeros antes)
+function cpfValido(cpf) {
+  if (!/^\d{11}$/.test(cpf)) return false;
+
+  // 111.111.111-11, 222.222.222-22... passam na conta, mas não existem
+  if (/^(\d)\1{10}$/.test(cpf)) return false;
+
+  const digitos = cpf.split('').map(Number);
+
+  // calcula um dígito verificador a partir dos primeiros "quantidade" números.
+  // o peso do primeiro número é quantidade + 1 e vai caindo de 1 em 1 até 2
+  function calcularDigito(quantidade) {
+    let soma = 0;
+    for (let i = 0; i < quantidade; i++) {
+      soma += digitos[i] * (quantidade + 1 - i);
+    }
+    const resto = soma % 11;
+    return resto < 2 ? 0 : 11 - resto;
+  }
+
+  // o 1º dígito vem dos 9 primeiros números (posição 9 do CPF) e o 2º dos 10 primeiros (posição 10)
+  return calcularDigito(9) === digitos[9] && calcularDigito(10) === digitos[10];
+}
+
+// regras do paciente (e dos dados que a recepção anota no atendimento), usadas ao abrir e ao alterar
 // devolve a mensagem de erro, ou null se estiver tudo certo
 function validarPaciente(p) {
   // CPF, quando informado, só com os 11 números (sem ponto e traço), que é como a busca procura
   if (p.cpf && !/^\d{11}$/.test(p.cpf)) {
     return 'O CPF precisa ter 11 números, sem ponto e traço.';
+  }
+  // e precisa ser um CPF que existe (dígitos verificadores)
+  if (p.cpf && !cpfValido(p.cpf)) {
+    return 'CPF inválido. Confira os números.';
+  }
+  if (p.sexo && !['M', 'F', 'N'].includes(p.sexo)) {
+    return 'Sexo inválido.';
+  }
+  // telefone do paciente e do acompanhante: com DDD, só números
+  if (p.telefone && !/^\d{10,11}$/.test(p.telefone)) {
+    return 'Telefone com DDD: 10 ou 11 números, sem espaço e traço.';
+  }
+  if (p.acompanhante_telefone && !/^\d{10,11}$/.test(p.acompanhante_telefone)) {
+    return 'Telefone do acompanhante com DDD: 10 ou 11 números, sem espaço e traço.';
+  }
+  // limites das colunas do atendimento no banco
+  if (String(p.acompanhante_nome || '').length > 150) {
+    return 'O nome do acompanhante pode ter no máximo 150 caracteres.';
+  }
+  if (String(p.motivo_chegada || '').length > 255) {
+    return 'O motivo da chegada pode ter no máximo 255 caracteres.';
   }
 
   // não identificado (chegou sem documento e sem conseguir informar): só o sexo é obrigatório.
@@ -58,10 +112,43 @@ function validarPaciente(p) {
   return null;
 }
 
-// busca o atendimento pelo id (devolve undefined se não existir)
-async function buscarAtendimento(id) {
-  const [linhas] = await banco.query('SELECT * FROM atendimento WHERE id_atendimento = ?', [id]);
+// busca o atendimento pelo id (devolve undefined se não existir).
+// dentro de uma transação, passe a conexao dela. travar = true usa FOR UPDATE:
+// ninguém mais mexe nesse atendimento até a transação terminar
+async function buscarAtendimento(id, conexao = banco, travar = false) {
+  const [linhas] = await conexao.query(
+    'SELECT * FROM atendimento WHERE id_atendimento = ?' + (travar ? ' FOR UPDATE' : ''),
+    [id]
+  );
   return linhas[0];
+}
+
+// erro de regra de negócio, com o código HTTP que a tela vai receber (400, 404, 409...).
+// dá pra usar com throw no meio de uma transação: o erroServidor responde e a transação desfaz
+// "extra" são campos a mais na resposta (ex: a lista de homônimos)
+class ErroDeRegra extends Error {
+  constructor(status, mensagem, extra = {}) {
+    super(mensagem);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+
+// roda vários comandos do banco como uma coisa só: ou grava tudo, ou não grava nada.
+// trabalho recebe a conexão da transação e usa ela no lugar do banco
+async function transacao(trabalho) {
+  const conexao = await banco.getConnection(); // pega uma conexão do pool só pra essa transação
+  try {
+    await conexao.beginTransaction();
+    const resultado = await trabalho(conexao);
+    await conexao.commit(); // deu certo: grava tudo
+    return resultado;
+  } catch (error) {
+    await conexao.rollback(); // deu erro: desfaz tudo o que foi feito
+    throw error; // quem chamou decide a resposta (erroServidor)
+  } finally {
+    conexao.release(); // devolve a conexão pro pool
+  }
 }
 
 // número do atendimento digitado na busca: '8', '0008' ou 'AT0008' -> 8.
@@ -127,6 +214,10 @@ function filtrosHistorico(query, colunaData) {
 
 // resposta padrão quando algo quebra dentro de uma rota
 function erroServidor(res, error) {
+  // regra de negócio (ErroDeRegra): não é falha do servidor, só devolve a mensagem com o código dela
+  if (error instanceof ErroDeRegra) {
+    return res.status(error.status).json({ erro: error.message, ...error.extra });
+  }
   console.error(error); // o erro completo aparece no terminal
   // CPF ou RG repetido: o banco recusa por causa do UNIQUE
   if (error.code === 'ER_DUP_ENTRY') {
@@ -135,4 +226,4 @@ function erroServidor(res, error) {
   res.status(500).json({ erro: 'Erro no servidor.' });
 }
 
-module.exports = { idade, numeroAtendimento, numeroDoAtendimento, soNumeros, validarPaciente, buscarAtendimento, filtrosHistorico, erroServidor };
+module.exports = { idade, numeroAtendimento, numeroDoAtendimento, soNumeros, cpfValido, dataExiste, validarPaciente, buscarAtendimento, ErroDeRegra, transacao, filtrosHistorico, erroServidor };

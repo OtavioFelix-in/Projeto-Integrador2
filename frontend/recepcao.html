@@ -3,7 +3,8 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Pronto Socorro - Recepção</title>
+  <title>TriaMed - Recepção</title>
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
   <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -11,7 +12,10 @@
   <div class="layout">
 
     <aside class="sidebar">
-      <div class="logo">PRONTO<br>SOCORRO</div>
+      <div class="logo">
+        <img src="img/logo-branca.png" alt="">
+        <span>TriaMed</span>
+      </div>
       <nav>
         <a href="recepcao.html" class="ativo">Recepção</a>
         <a href="historico-recepcao.html">Histórico</a>
@@ -36,10 +40,14 @@
                 <option value="cpf">CPF</option>
                 <option value="rg">RG</option>
                 <option value="nome">Nome</option>
+                <option value="nome_nascimento">Nome e nascimento</option>
               </select>
             </label>
             <label>
               <input type="text" id="buscaPaciente">
+            </label>
+            <label id="rotuloNascimento" hidden>
+              <input type="date" id="buscaNascimento" title="Data de nascimento">
             </label>
             <button id="botaoBuscarPaciente" class="botao">Buscar</button>
           </div>
@@ -75,6 +83,7 @@
           <div class="form-linha">
             <label>CPF (só números)
               <input type="text" id="cpf" maxlength="11">
+              <span id="erroCpf" class="erro erro-campo"></span>
             </label>
             <label>RG
               <input type="text" id="rg" maxlength="20">
@@ -89,6 +98,7 @@
                 <option value="">Selecione</option>
                 <option value="M">Masculino</option>
                 <option value="F">Feminino</option>
+                <option value="N">Não informado</option>
               </select>
             </label>
           </div>
@@ -106,6 +116,19 @@
           <label>Endereço
             <input type="text" id="endereco">
           </label>
+
+          <h3>Chegada</h3>
+          <label>Motivo da chegada (o que o paciente disse na recepção)
+            <input type="text" id="motivo_chegada" maxlength="255">
+          </label>
+          <div class="form-linha">
+            <label>Acompanhante
+              <input type="text" id="acompanhante_nome" maxlength="150">
+            </label>
+            <label>Telefone do acompanhante
+              <input type="text" id="acompanhante_telefone" maxlength="11">
+            </label>
+          </div>
           <label class="marcar marcar-grave">
             <input type="checkbox" id="alerta">
             Sinal de alerta: sangramento forte, desmaio, falta de ar ou dor no peito
@@ -113,9 +136,11 @@
 
           <div class="acoes">
             <button type="button" class="botao botao-secundario" id="limpar">Limpar</button>
+            <button type="button" class="botao botao-secundario" id="botaoOutraPessoa" hidden>É outra pessoa, cadastrar mesmo</button>
             <button type="submit" class="botao" id="botaoSalvar">Abrir atendimento</button>
           </div>
           <p id="mensagem"></p>
+          <button type="button" class="botao botao-secundario" id="botaoComprovante" hidden>Imprimir comprovante</button>
         </form>
 
         <section class="caixa">
@@ -133,12 +158,24 @@
             <button id="botaoBuscar" class="botao">Buscar</button>
             <button id="botaoTodos" class="botao botao-secundario">Ver todos</button>
           </div>
+          <div id="caixaCancelar" class="caixa-cancelar" hidden>
+            <p id="tituloCancelar"></p>
+            <label>Motivo do cancelamento
+              <input type="text" id="motivoCancelamento" maxlength="200">
+            </label>
+            <p id="mensagemCancelar" class="erro"></p>
+            <div class="acoes">
+              <button type="button" class="botao botao-secundario" id="voltarCancelar">Voltar</button>
+              <button type="button" class="botao" id="confirmarCancelar">Confirmar cancelamento</button>
+            </div>
+          </div>
           <table class="tabela">
             <thead>
               <tr>
                 <th>Número</th>
                 <th>Paciente</th>
                 <th>Entrada</th>
+                <th>Espera</th>
                 <th>Status</th>
                 <th></th>
               </tr>
@@ -150,7 +187,20 @@
     </div>
   </div>
 
+  <!-- comprovante: só aparece na hora de imprimir (regras em @media print no style.css) -->
+  <section id="comprovante">
+    <img src="img/logo.png" alt="" class="comprovante-logo">
+    <h1>TriaMed</h1>
+    <h2>Comprovante de atendimento</h2>
+    <p class="comprovante-numero" id="compNumero"></p>
+    <p>Paciente: <strong id="compNome"></strong></p>
+    <p>Entrada: <strong id="compEntrada"></strong></p>
+    <p>Atendido na recepção por: <strong id="compRecepcionista"></strong></p>
+    <p>Aguarde ser chamado para a triagem. Guarde este número.</p>
+  </section>
+
   <script src="js/menu-admin.js"></script>
+  <script src="js/sessao.js"></script>
   <script src="js/recepcao.js"></script>
 </body>
 

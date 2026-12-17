@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- cruz de saúde -->
+  <rect x="18" y="2" width="28" height="60" rx="6" fill="#001E57"/>
+  <rect x="2" y="18" width="60" height="28" rx="6" fill="#001E57"/>
+  <!-- relógio no canto: anel branco, fundo azul e ponteiros brancos -->
+  <circle cx="46" cy="46" r="15" fill="#fff"/>
+  <circle cx="46" cy="46" r="12" fill="#001E57"/>
+  <path d="M46 38v8h6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

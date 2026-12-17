@@ -12,6 +12,31 @@ window.addEventListener('pageshow', () => {
   fetch('/logout', { method: 'POST' }); // apaga a sessão no servidor também
 });
 
+// CPF com pontos e traço enquanto digita: 52998224725 -> 529.982.247-25
+// o servidor tira os pontos e o traço, então o que vai no pedido continua valendo
+document.getElementById('cpf').addEventListener('input', (evento) => {
+  const n = evento.target.value.replace(/\D/g, '').slice(0, 11);
+  evento.target.value = n
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4');
+});
+
+// caixinha "Mostrar a senha": troca o campo entre password (bolinhas) e text
+document.getElementById('mostrarSenha').addEventListener('change', (evento) => {
+  document.getElementById('senha').type = evento.target.checked ? 'text' : 'password';
+});
+
+// avisa quando o Caps Lock está ligado enquanto digita a senha
+document.getElementById('senha').addEventListener('keyup', (evento) => {
+  document.getElementById('avisoCaps').hidden = !evento.getModifierState('CapsLock');
+});
+
+// veio do sessao.js (ficou parado tempo demais): explica por que caiu aqui
+if (new URLSearchParams(window.location.search).get('motivo') === 'inatividade') {
+  document.getElementById('mensagem').textContent = 'Sessão encerrada por falta de uso. Entre de novo.';
+}
+
 // pega o formulário de login do html
 const formLogin = document.getElementById('formLogin');
 

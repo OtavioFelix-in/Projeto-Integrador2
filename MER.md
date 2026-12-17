@@ -1,4 +1,4 @@
-# MER — Sistema de Atendimento de Pronto Socorro
+# MER — TriaMed (Sistema de Atendimento de Pronto Socorro)
 
 Banco MySQL, 4 tabelas: `usuario`, `paciente`, `atendimento`, `triagem`.
 
@@ -29,7 +29,7 @@ erDiagram
         char cpf UK "cpf ou rg obrigatorio"
         varchar rg UK
         date data_nascimento "vazio so em nao identificado"
-        char sexo
+        char sexo "M, F ou N (nao informado)"
         varchar telefone
         varchar endereco
         varchar nome_pai
@@ -44,12 +44,16 @@ erDiagram
         int id_recepcionista FK
         datetime data_hora_entrada
         tinyint alerta "1 = sinal grave na chegada"
+        varchar motivo_chegada "o que o paciente disse na recepcao"
+        varchar acompanhante_nome
+        varchar acompanhante_telefone
         int id_medico FK "preenchido no atendimento"
         datetime data_hora_atendimento
         varchar diagnostico
         text receita "texto livre do medico"
         int id_cancelou FK "preenchido no cancelamento"
         datetime data_hora_cancelamento
+        varchar motivo_cancelamento "obrigatorio ao cancelar"
     }
 
     TRIAGEM {
@@ -82,7 +86,9 @@ A receita não é uma tabela: é um texto livre (`receita`) no próprio `atendim
 
 - **`atendimento.alerta`**: a recepção marca quando vê um sinal grave na chegada (sangramento forte, desmaio, falta de ar, dor no peito). Só muda a ordem da fila da triagem. A classificação continua sendo dada pela enfermagem.
 - **`paciente.nao_identificado`**: paciente que chegou desacordado ou sem conseguir informar os dados. Nesse caso só o sexo é obrigatório, e `data_nascimento`, `cpf` e `rg` podem ficar vazios. A regra do banco (`ck_paciente_documento`) exige CPF ou RG, a não ser que esse campo esteja marcado.
-- **`atendimento.id_cancelou` e `data_hora_cancelamento`**: ficam vazios até a recepção cancelar. Assim dá para saber quem cancelou e quando.
+- **`atendimento.id_cancelou`, `data_hora_cancelamento` e `motivo_cancelamento`**: ficam vazios até a recepção cancelar. Assim dá para saber quem cancelou, quando e por quê. O servidor não deixa cancelar sem o motivo.
+- **`atendimento.motivo_chegada`, `acompanhante_nome` e `acompanhante_telefone`**: o que a recepção anota na chegada. Ficam no atendimento, e não no paciente, porque mudam a cada visita (principalmente com menores de idade). A queixa clínica continua sendo a da triagem.
+- **`paciente.sexo`**: `M`, `F` ou `N` (não informado).
 
 ## A esteira (campo `status` do atendimento)
 

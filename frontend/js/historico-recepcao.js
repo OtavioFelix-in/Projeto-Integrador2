@@ -80,6 +80,9 @@ function hoje() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+// linhas da última busca (o botão Exportar CSV usa)
+let ultimosDados = [];
+
 // manda os filtros pro servidor e monta a tabela
 async function carregar() {
   // monta o endereço: /recepcao/historico?de=2026-11-23&ate=2026-11-23&numero=&status=
@@ -107,10 +110,13 @@ async function carregar() {
 
   // o servidor deu erro: avisa em vez de quebrar a tabela
   if (!resposta.ok) {
+    ultimosDados = [];
     document.getElementById('total').textContent = '';
     mostrarMensagem(dados.erro, 'erro');
     return;
   }
+
+  ultimosDados = dados;
 
   // quantos vieram. se bateu no limite, pode ter mais: pede pra filtrar melhor
   let total = dados.length + (dados.length === 1 ? ' atendimento encontrado.' : ' atendimentos encontrados.');
@@ -121,7 +127,7 @@ async function carregar() {
 
   if (dados.length === 0) {
     const tr = document.createElement('tr');
-    celula(tr, 'Nenhum atendimento encontrado.').colSpan = 8; // ocupa as 8 colunas
+    celula(tr, 'Nenhum atendimento encontrado.').colSpan = 9; // ocupa as 9 colunas
     tbody.appendChild(tr);
     return;
   }
@@ -137,6 +143,7 @@ async function carregar() {
     celula(tr, a.aberto);
     celula(tr, a.encerrado || '—'); // cancelados antes de existir o id_cancelou ficam sem nome
     etiqueta(celula(tr, ''), a.status, 'status-' + a.status);
+    celula(tr, a.motivo || '—');
     tbody.appendChild(tr);
   });
 }
@@ -150,6 +157,39 @@ function limpar() {
   carregar();
 }
 
+// uma célula do CSV: entre aspas, com aspas duplicadas por dentro.
+// texto que começa com = + - @ vira fórmula quando abre no Excel, então ganha um apóstrofo na frente
+function celulaCsv(valor) {
+  let texto = String(valor === null || valor === undefined ? '' : valor);
+  if (/^[=+\-@]/.test(texto)) {
+    texto = "'" + texto;
+  }
+  return '"' + texto.replace(/"/g, '""') + '"';
+}
+
+// botão Exportar CSV: baixa o que está na tabela (os filtros e o limite de 200 valem)
+function exportarCsv() {
+  if (ultimosDados.length === 0) {
+    mostrarMensagem('Não há atendimentos para exportar.', 'erro');
+    return;
+  }
+  const titulos = ['Número', 'Paciente', 'CPF', 'Entrada', 'Encerrado em', 'Aberto por', 'Encerrado por', 'Status', 'Motivo do cancelamento'];
+  const linhas = [titulos.map(celulaCsv).join(';')]; // ; porque o Excel em português separa por ponto e vírgula
+  ultimosDados.forEach(a => {
+    linhas.push([a.numero_atendimento, a.nome_completo, a.cpf, a.entrada, a.encerrado_em,
+                 a.aberto, a.encerrado, a.status, a.motivo].map(celulaCsv).join(';'));
+  });
+
+  // \uFEFF no começo faz o Excel entender os acentos (UTF-8)
+  const arquivo = new Blob(['\uFEFF' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(arquivo);
+  link.download = 'historico-recepcao-' + hoje() + '.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+document.getElementById('exportar').addEventListener('click', exportarCsv);
 document.getElementById('filtrar').addEventListener('click', carregar);
 document.getElementById('limpar').addEventListener('click', limpar);
 

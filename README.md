@@ -1,8 +1,10 @@
-# Sistema de Atendimento de Pronto Socorro
+# TriaMed
+
+**Sistema de Atendimento de Pronto Socorro**
 
 Projeto Integrador 2 - Sistemas de Informação, PUC-Campinas.
 
-Sistema para organizar o atendimento de um pronto socorro, desde a chegada do paciente na recepção até o atendimento médico. A recepção abre o atendimento, a enfermagem faz a triagem e classifica o risco pelo Protocolo de Manchester, e o médico atende os pacientes na ordem de prioridade. Um administrador cadastra os profissionais e acompanha todas as telas.
+O TriaMed é um sistema para organizar o atendimento de um pronto socorro, desde a chegada do paciente na recepção até o atendimento médico. A recepção abre o atendimento, a enfermagem faz a triagem e classifica o risco pelo Protocolo de Manchester, e o médico atende os pacientes na ordem de prioridade. Um administrador cadastra os profissionais e acompanha todas as telas.
 
 O sistema roda no próprio computador e é aberto pelo navegador em `http://localhost:3000`.
 
@@ -24,7 +26,7 @@ Projeto Integrador/
     server.js             liga o servidor e as rotas
     banco.js              conexão com o MySQL
     exigir.js             porteiro das rotas: confere login, usuário ativo e perfil
-    apoio.js              regras e funções que se repetem (idade, número AT, validações, filtros)
+    apoio.js              regras e funções que se repetem (idade, número AT, validação de CPF, transação, filtros)
     .env.example          modelo do arquivo de configuração do banco
     package.json
     rotas/
@@ -37,7 +39,8 @@ Projeto Integrador/
     login.html, recepcao.html, triagem.html, medico.html, profissionais.html
     historico-recepcao.html, historico-triagem.html, historico-medico.html
     css/style.css
-    js/                   um arquivo por tela, mais menu-admin.js (menu do administrador)
+    img/                  logo do TriaMed (azul e branca) e o ícone da aba (favicon)
+    js/                   um arquivo por tela, mais menu-admin.js (menu do administrador) e sessao.js (sai por falta de uso)
   MER.md                  modelo do banco com mais detalhes
   Documentação            documento do projeto
 ```
@@ -145,8 +148,8 @@ Quem chega desacordado ou sem conseguir informar os dados é aberto como **não 
 
 | Perfil | Tela | O que faz |
 |---|---|---|
-| Recepção | Recepção | busca paciente (CPF, RG ou nome), abre atendimento, marca alerta ou não identificado, consulta, altera e cancela |
-| Recepção | Histórico | atendimentos encerrados (atendidos e cancelados), só leitura |
+| Recepção | Recepção | busca paciente (CPF, RG, nome ou nome e nascimento), abre atendimento, anota motivo da chegada e acompanhante, marca alerta ou não identificado, consulta com o tempo de espera, altera, cancela (com motivo) e imprime o comprovante |
+| Recepção | Histórico | atendimentos encerrados (atendidos e cancelados), só leitura. Mostra o motivo dos cancelamentos e exporta em CSV |
 | Enfermagem | Triagem | fila de espera com busca, faz a triagem |
 | Enfermagem | Histórico | triagens de atendimentos encerrados, só leitura |
 | Médico | Painel | pacientes triados por prioridade, com busca. Chama o paciente, escreve diagnóstico e receita e finaliza |
@@ -187,7 +190,7 @@ erDiagram
         char cpf UK "cpf ou rg obrigatorio"
         varchar rg UK
         date data_nascimento "vazio so em nao identificado"
-        char sexo
+        char sexo "M, F ou N"
         varchar telefone
         varchar endereco
         varchar nome_pai
@@ -202,12 +205,16 @@ erDiagram
         int id_recepcionista FK
         datetime data_hora_entrada
         boolean alerta "sinal grave na chegada"
+        varchar motivo_chegada "dito na recepcao"
+        varchar acompanhante_nome
+        varchar acompanhante_telefone
         int id_medico FK
         datetime data_hora_atendimento
         varchar diagnostico
         text receita "texto livre do medico"
         int id_cancelou FK
         datetime data_hora_cancelamento
+        varchar motivo_cancelamento "obrigatorio"
     }
 
     TRIAGEM {
@@ -248,11 +255,11 @@ Observações sobre o modelo:
 |---|---|---|---|
 | POST | /login | todos | confere CPF e senha e abre a sessão |
 | POST | /logout | todos | apaga a sessão |
-| GET | /pacientes?tipo=&busca= | recepção | busca paciente por CPF, RG ou nome |
+| GET | /pacientes?tipo=&busca=&nascimento= | recepção | busca paciente por CPF, RG, nome ou nome e nascimento |
 | POST | /atendimentos | recepção | abre o atendimento (cadastra o paciente se for novo) |
 | GET | /atendimentos?tipo=&busca= | recepção, admin | consulta por número ou CPF. Sem busca, lista os em andamento |
 | PUT | /atendimentos/:id | recepção | altera os dados do paciente e o alerta |
-| PATCH | /atendimentos/:id/cancelar | recepção | cancela e grava quem cancelou |
+| PATCH | /atendimentos/:id/cancelar | recepção | cancela e grava quem cancelou, quando e o motivo (obrigatório) |
 | GET | /recepcao/historico | recepção, admin | histórico da recepção |
 | GET | /triagem/fila | enfermagem, admin | fila de espera, com filtro |
 | POST | /atendimentos/:id/triagem | enfermagem | grava a triagem |
@@ -266,13 +273,17 @@ Observações sobre o modelo:
 
 ## Regras de negócio
 
-- O paciente precisa ter CPF ou RG. O CPF tem 11 números, sem ponto e traço. A exceção é o paciente não identificado.
+- O paciente precisa ter CPF ou RG. O CPF tem 11 números, sem ponto e traço, e os dois dígitos verificadores precisam bater (a conta está explicada em `cpfValido`, no `apoio.js`). CPFs com todos os números iguais são recusados. A exceção é o paciente não identificado.
+- Telefone do paciente e do acompanhante: 10 ou 11 números, com DDD. O sexo pode ser masculino, feminino ou não informado.
 - Paciente menor de 18 anos precisa ter o nome do pai ou da mãe.
 - Paciente que já veio antes é buscado pela recepção e escolhido com "Usar este paciente". O que a recepção mudar no formulário atualiza o cadastro. Paciente novo com CPF ou RG que já existe é barrado, para não duplicar o cadastro.
+- Paciente novo com o mesmo nome e a mesma data de nascimento de um cadastro existente: o sistema mostra os cadastros e pergunta. A recepção escolhe "Usar este paciente" ou "É outra pessoa, cadastrar mesmo", porque dois homônimos nascidos no mesmo dia são raros, mas possíveis. Não é bloqueio.
+- Cancelar um atendimento exige o motivo.
 - Um paciente só pode ter um atendimento em andamento por vez.
 - A triagem só pode ser feita em atendimento aberto. Temperatura de 30 a 45, batimentos de 0 a 300 e classificação de 1 a 5.
 - O médico só finaliza atendimento triado.
 - Atendimento atendido não pode ser alterado nem cancelado.
+- Abrir e alterar atendimento rodam em transação: ou grava tudo, ou nada. Ao abrir para um paciente que já existe, o cadastro dele fica travado até terminar, então duas recepcionistas não abrem dois atendimentos para a mesma pessoa.
 - Quando dois profissionais agem no mesmo atendimento ao mesmo tempo (por exemplo, o médico finaliza enquanto a recepção cancela), só o primeiro vale. O `UPDATE` confere o status antes de gravar.
 - Só usuário ativo consegue entrar no sistema.
 
@@ -282,5 +293,12 @@ Observações sobre o modelo:
 - Senhas guardadas só com hash bcrypt.
 - O perfil é conferido no servidor em toda rota, e não só escondido na tela.
 - As telas mostram os dados como texto puro (`textContent`), contra código malicioso digitado num nome.
-- CPF inexistente e senha errada dão a mesma mensagem, para ninguém descobrir quais CPFs existem.
+- CPF inexistente e senha errada dão a mesma mensagem, e também o mesmo tempo de resposta (o servidor confere a senha contra um hash falso quando o CPF não existe), para ninguém descobrir quais CPFs existem.
+- Depois de 5 senhas erradas no mesmo CPF (ou 20 no mesmo IP) o login fica bloqueado por 5 minutos. O contador fica na memória e zera quando o servidor reinicia.
+- A cada login é criada uma sessão nova (contra *session fixation*). O cookie é `httpOnly`, `sameSite: strict`, com nome próprio, e a sessão vale 8 horas.
+- A tela sai sozinha depois de 30 minutos sem uso, com um aviso no último minuto (`frontend/js/sessao.js`).
+- Pedidos que gravam só são aceitos se o cabeçalho `Origin` for o próprio sistema.
+- Cabeçalhos de segurança em todas as respostas (`X-Frame-Options`, `Content-Security-Policy`, `nosniff`, `Referrer-Policy`) e sem `X-Powered-By`.
+- Senha de profissional: de 8 a 72 caracteres, com letra e número.
+- Com `HTTPS=true` no `.env`, o cookie passa a ser `secure` e o servidor confia no proxy para ler o IP real.
 - A senha do banco fica no `.env`, que está no `.gitignore`.

@@ -27,6 +27,11 @@ label {
   margin-bottom: 8px;
 }
 
+/* sem isso o display do label (acima) ganha do atributo hidden e o campo escondido aparece */
+[hidden] {
+  display: none !important;
+}
+
 /* ========== Layout (sidebar + conteúdo) ========== */
 
 .layout {
@@ -44,9 +49,17 @@ label {
 }
 
 .logo {
-  font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
   font-weight: bold;
   padding: 0 16px;
+}
+
+.logo img {
+  width: 36px;
+  height: auto;
 }
 
 .sidebar nav {
@@ -322,7 +335,21 @@ main {
 
 .tela-login h1 {
   text-align: center;
-  margin-top: 0;
+  margin: 0;
+}
+
+/* logo no alto do cartão de login */
+.logo-login {
+  display: block;
+  width: 88px;
+  height: auto;
+  margin: 0 auto 8px;
+}
+
+/* "Sistema de Atendimento de Pronto Socorro" embaixo do nome */
+.subtitulo-login {
+  text-align: center;
+  margin: 4px 0 20px;
 }
 
 .tela-login .botao {
@@ -439,4 +466,85 @@ main {
 /* o "Buscar por" fica estreito, o campo do lado ocupa o resto */
 .form-linha .campo-curto {
   flex: 0 0 180px;
+}
+
+
+/* ========== Recepção: CPF, cancelamento e comprovante ========== */
+
+/* mensagem pequena embaixo do campo (ex: CPF inválido) */
+.erro-campo {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+/* campo do motivo que abre em cima da tabela, ao clicar em Cancelar */
+.caixa-cancelar {
+  background: #fde8e8;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.caixa-cancelar p {
+  margin: 0 0 8px;
+  font-weight: bold;
+  color: #c81e1e;
+}
+
+/* o comprovante não aparece na tela, só na impressão */
+#comprovante {
+  display: none;
+}
+
+@media print {
+  /* na impressão some a tela toda e sobra só o comprovante */
+  .layout {
+    display: none;
+  }
+
+  #comprovante {
+    display: block;
+    font-family: Arial, sans-serif;
+    color: #000;
+    padding: 24px;
+  }
+
+  #comprovante .comprovante-logo {
+    width: 80px;
+    height: auto;
+  }
+
+  #comprovante .comprovante-numero {
+    font-size: 48px;
+    font-weight: bold;
+    margin: 16px 0;
+  }
+}
+
+/* ========== Aviso de sessão acabando (js/sessao.js) ========== */
+
+.aviso-sessao {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 10;
+  background: var(--branco);
+  border-left: 6px solid #c2410c;
+  border-radius: var(--raio);
+  box-shadow: 0 4px 16px rgba(15, 30, 61, 0.25);
+  padding: 16px 20px;
+  max-width: 320px;
+}
+
+.aviso-sessao p {
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+
+@media print {
+  .aviso-sessao {
+    display: none;
+  }
 }

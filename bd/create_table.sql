@@ -28,14 +28,14 @@ CREATE TABLE paciente (
     cpf              CHAR(11)     UNIQUE,              -- só números
     rg               VARCHAR(20)  UNIQUE,
     data_nascimento  DATE,                             -- vazio só em paciente não identificado
-    sexo             CHAR(1)      NOT NULL,
+    sexo             CHAR(1)      NOT NULL,             -- M, F ou N (não informado)
     telefone         VARCHAR(11),
     endereco         VARCHAR(200),
     nome_pai         VARCHAR(150),
     nome_mae         VARCHAR(150),
     nao_identificado BOOLEAN      NOT NULL DEFAULT FALSE, -- chegou sem documento e sem conseguir informar (ex: desacordado)
     CONSTRAINT ck_paciente_documento CHECK (cpf IS NOT NULL OR rg IS NOT NULL OR nao_identificado = TRUE),
-    CONSTRAINT ck_paciente_sexo      CHECK (sexo IN ('M', 'F'))
+    CONSTRAINT ck_paciente_sexo      CHECK (sexo IN ('M', 'F', 'N'))
 );
 
 -- A esteira: cada ida ao pronto socorro (número AT0001 = 'AT' + id_atendimento)
@@ -47,12 +47,16 @@ CREATE TABLE atendimento (
     id_recepcionista       INT          NOT NULL,
     data_hora_entrada      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     alerta                 BOOLEAN      NOT NULL DEFAULT FALSE, -- recepção viu sinal grave na chegada: vai pro topo da fila da triagem
+    motivo_chegada         VARCHAR(255),               -- o que o paciente disse na recepção (a queixa da triagem é da enfermagem)
+    acompanhante_nome      VARCHAR(150),               -- muda a cada visita, por isso fica aqui e não no paciente
+    acompanhante_telefone  VARCHAR(11),                -- só números, com DDD
     id_medico             INT,                        -- vazio até o médico atender
     data_hora_atendimento  DATETIME,
     diagnostico            VARCHAR(300),
     receita                TEXT,                       -- texto livre que o médico digita
     id_cancelou            INT,                        -- vazio até a recepção cancelar
     data_hora_cancelamento DATETIME,
+    motivo_cancelamento    VARCHAR(200),               -- a recepção é obrigada a informar ao cancelar
     CONSTRAINT fk_atendimento_paciente      FOREIGN KEY (id_paciente)      REFERENCES paciente (id_paciente),
     CONSTRAINT fk_atendimento_recepcionista FOREIGN KEY (id_recepcionista) REFERENCES usuario (id_usuario),
     CONSTRAINT fk_atendimento_medico        FOREIGN KEY (id_medico)        REFERENCES usuario (id_usuario),

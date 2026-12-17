@@ -3,7 +3,8 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Pronto Socorro - Profissionais</title>
+  <title>TriaMed - Profissionais</title>
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
   <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -11,7 +12,10 @@
   <div class="layout">
 
     <aside class="sidebar">
-      <div class="logo">PRONTO<br>SOCORRO</div>
+      <div class="logo">
+        <img src="img/logo-branca.png" alt="">
+        <span>TriaMed</span>
+      </div>
       <nav>
         <!-- o menu do admin é montado pelo menu-admin.js -->
       </nav>
@@ -54,8 +58,8 @@
                 <option value="admin">Administrador</option>
               </select>
             </label>
-            <label>Senha (mínimo 6 caracteres)
-              <input type="password" id="senha" minlength="6" required>
+            <label>Senha (8 a 72 caracteres, com letra e número)
+              <input type="password" id="senha" minlength="8" maxlength="72" required>
             </label>
           </div>
 
@@ -89,6 +93,7 @@
   </div>
 
   <script src="js/menu-admin.js"></script>
+  <script src="js/sessao.js"></script>
   <script src="js/profissionais.js"></script>
 </body>
 
